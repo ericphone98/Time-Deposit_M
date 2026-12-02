@@ -71,10 +71,11 @@
         .progress-bar-fill { height: 100%; background: var(--hk-blue); border-radius: 6px; transition: width 0.4s ease; }
         .progress-bar-fill.completed { background: var(--success); }
 
-        /* 低調隱藏的底部編輯與刪除 */
-        .deposit-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: -2px; }
-        .action-btn { background: none; border: none; font-size: 10px; font-weight: normal; cursor: pointer; padding: 1px 4px; opacity: 0.3; transition: opacity 0.2s; border-radius: 3px; }
-        .action-btn:hover { opacity: 0.8; }
+        /* 低調隱藏的底部續存、編輯與刪除 */
+        .deposit-footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: -2px; }
+        .action-btn { background: none; border: none; font-size: 11px; font-weight: normal; cursor: pointer; padding: 2px 5px; opacity: 0.45; transition: opacity 0.2s; border-radius: 4px; }
+        .action-btn:hover { opacity: 0.9; }
+        .renew-btn { color: var(--success); font-weight: bold; opacity: 0.85; background: rgba(52, 199, 89, 0.12); }
         .edit-btn { color: #8e8e93; }
         .delete-btn { color: #ff3b30; }
 
@@ -199,15 +200,9 @@
     </div>
 
 <script>
-    // =========================================================================
-    // 💡 爸爸與媽媽的連結變數宣告
-    // 製作爸爸版本時：將下方的 GAS_URL 設為 dad
-    // 製作媽媽版本時：將下方的 GAS_URL 設為 mum
-    // =========================================================================
     const dad = "https://script.google.com/macros/s/AKfycbwZYWFwdkx9crxS7mgzQaR9yBeDHaXPV8KCJ3YGdXBQf9-vWbELoxXzFLMa0jKQdymw/exec";
     const mum = "https://script.google.com/macros/s/AKfycbxtqyAhZF6uUVrFqbXJ08Vh3V2ZxpVfznXBGMXiD8nmFaHYnLOrUgko9lQcWcFqjaROIQ/exec";
 
-    // 👈 在這裡選擇要使用的變數 (例如 dad 或 mum)
     const GAS_URL = mum;
 
     let deposits = [];
@@ -215,7 +210,6 @@
     let editingId = null;
     let liveCnyToHkdRate = 1.18;
 
-    // 將 YYYY-MM-DD 轉為 DD/MM/YYYY 顯示
     function formatDateToDisplay(dateStr) {
         if (!dateStr) return '';
         let parts = dateStr.split('-');
@@ -343,6 +337,34 @@
         switchView('add');
     }
 
+    // 續存已完結定期
+    function renewDeposit(id) {
+        let item = deposits.find(x => x.id === id);
+        if (!item) return;
+
+        let sDate = new Date(item.start);
+        let eDate = new Date(item.end);
+        sDate.setHours(0,0,0,0);
+        eDate.setHours(0,0,0,0);
+
+        let totalDays = Math.max(1, Math.ceil(Math.abs(eDate - sDate) / (1000 * 60 * 60 * 24)));
+        let calcInterest = (item.amt * (item.rate / 100) * totalDays) / 365;
+        let rawInterest = (item.customInterest !== null && item.customInterest !== undefined && !isNaN(item.customInterest)) ? item.customInterest : calcInterest;
+        let interest = Math.round(rawInterest * 100) / 100;
+        let rolledAmt = Math.round((item.amt + interest) * 100) / 100;
+
+        editingId = null;
+        document.getElementById('pageTitle').innerText = "續存定期";
+        document.getElementById('depBank').value = item.bank || '';
+        document.getElementById('depCurrency').value = item.currency || 'HKD';
+        document.getElementById('depAmt').value = rolledAmt;
+        document.getElementById('depRate').value = '';
+        document.getElementById('depCustomInterest').value = '';
+        document.getElementById('startDate').value = item.end;
+        autoSetEndDate();
+        switchView('add');
+    }
+
     function switchTab(tab) {
         currentTab = tab;
         const btnActive = document.getElementById('btnActive');
@@ -434,7 +456,6 @@
             let calcInterest = (item.amt * (item.rate / 100) * totalDays) / 365;
             let rawInterest = (item.customInterest !== null && item.customInterest !== undefined && !isNaN(item.customInterest)) ? item.customInterest : calcInterest;
             
-            // 💡 關鍵調整：每筆利息先四捨五入至小數點後兩位，再進行後續累加運算
             let interest = Math.round(rawInterest * 100) / 100;
             
             let dailyInterest = interest / totalDays;
@@ -457,6 +478,10 @@
 
             const displayStart = formatDateToDisplay(item.start);
             const displayEnd = formatDateToDisplay(item.end);
+
+            const renewBtnHtml = isDone
+                ? `<button class="action-btn renew-btn" onclick="renewDeposit(${item.id})">續存</button>`
+                : '';
 
             let cardHtml = `
                 <div class="deposit-item">
@@ -486,6 +511,7 @@
                     </div>
 
                     <div class="deposit-footer">
+                        ${renewBtnHtml}
                         <button class="action-btn edit-btn" onclick="openEditView(${item.id})">編輯</button>
                         <button class="action-btn delete-btn" onclick="deleteDeposit(${item.id})">刪除</button>
                     </div>
